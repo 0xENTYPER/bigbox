@@ -4,7 +4,13 @@ An agent skill that puts any app in a 90s big-box software package and spins it 
 
 <img src="media/pom.gif" width="420" alt="A 90s style software box for the app POM turning on a purple studio floor">
 
-Give it an icon and a name. It designs the front cover, writes the back of the box, adds shelf wear, and renders a turntable.
+Paste an App Store link, get a box. Or give it an icon and a name.
+
+```bash
+python3 skills/bigbox/scripts/bigbox.py "https://apps.apple.com/us/app/name/id123456789"
+```
+
+That one line pulls the icon, screenshots and listing text from the App Store, designs the front cover, writes the back of the box, adds shelf wear, and saves `box.png` and `box.mp4` in a new `box-123456789` folder.
 
 Works with Claude Code, Codex, Cursor, OpenCode, Gemini CLI and any agent that reads `SKILL.md`.
 
@@ -16,16 +22,43 @@ npx skills add 0xENTYPER/bigbox
 
 Add `-g` to install for every project, or `-a claude-code` (or `codex`, `cursor`, ...) to pick an agent. Uses the [skills CLI](https://github.com/vercel-labs/skills).
 
-Or copy `skills/bigbox` into your agent's skills folder (`~/.claude/skills/` for Claude Code, `~/.agents/skills/` for most others).
+Or copy `skills/bigbox` into your agent's skills folder (`~/.claude/skills/` for Claude Code, `~/.agents/skills/` for most others). Or clone this repo and run the script directly.
 
-Needs Python 3 with Pillow and NumPy. ffmpeg only if you want MP4. Fonts are bundled. No 3D engine, no image generator, no API key.
+Needs Python 3 with Pillow and NumPy. Fonts are bundled. No 3D engine, no image generator, no API key.
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate   # optional, keeps it out of your system Python
 python3 -m pip install pillow numpy
 ```
 
-## Use
+MP4 needs ffmpeg (`brew install ffmpeg`). Without it you get a GIF.
+
+## From a link
+
+Any App Store link works, or just the number from it. Keep the quotes around a link, the shell trips on `?`.
+
+```bash
+python3 skills/bigbox/scripts/bigbox.py "https://apps.apple.com/us/app/name/id123456789"
+python3 skills/bigbox/scripts/bigbox.py 123456789 --size 800 --theme sunset
+```
+
+The video takes a minute or two. The copy on the box is a draft made from the listing: open `box-123456789/box.json`, fix what you like, and render again without going back to the network:
+
+```bash
+python3 skills/bigbox/scripts/bigbox.py box-123456789/box.json
+```
+
+A whole shelf in one go:
+
+```bash
+for id in 123456789 987654321 555555555; do
+  python3 skills/bigbox/scripts/bigbox.py $id --size 800
+done
+```
+
+Boxing an app that is not yours uses its icon and screenshots, which belong to its developer. Keep it to jokes and fan posts, say whose app it is, and do not pass the box off as official.
+
+## From your project
 
 Open your app's project and ask your agent:
 
@@ -34,17 +67,7 @@ Open your app's project and ask your agent:
 - "Make 90s box art for this app and give me a video for the launch post."
 - "Make a boxed edition of this side project, back cover included."
 
-The agent finds the icon, screenshots and feature list in your project, writes the box copy from the real facts, and renders it.
-
-## Or just paste a link
-
-```bash
-python3 skills/bigbox/scripts/bigbox.py https://apps.apple.com/us/app/name/id123456789 box.mp4
-```
-
-It pulls the icon, screenshots and listing text from the App Store, drafts the box copy from them, and renders. Edit the generated `box.json` to fix the copy, then render again.
-
-Boxing an app that is not yours uses its icon and screenshots, which belong to its developer. Keep it to jokes and fan posts, say whose app it is, and do not pass the box off as official.
+The agent finds the icon, screenshots and feature list in your project, writes the box copy from the real facts, and renders it. This is the way for apps that are not on the store yet.
 
 ## What you get
 
@@ -65,6 +88,8 @@ Colours come from the icon unless you pass your own.
 ```bash
 python3 skills/bigbox/scripts/bigbox.py examples/pom/box.json pom.mp4 pom.gif pom.png
 ```
+
+Name the files you want and the extension picks the format. Name none and you get `box.png` and `box.mp4` next to the JSON.
 
 The whole box is one JSON file. Only `name` and `icon` are required:
 

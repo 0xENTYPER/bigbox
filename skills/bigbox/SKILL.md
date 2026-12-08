@@ -95,7 +95,7 @@ Only `name` and `icon` are required. Paths are relative to the JSON file.
 | `--yaw` | Angle of the still and start of the loop. Default -28 shows the front and one spine. About 205 shows the back. |
 | `--flat`, `--flat-back` | Save the flat front and back covers as PNG. |
 
-Output extension picks the format: `.mp4` (plays the turn twice), `.gif`, `.png`.
+Output extension picks the format: `.mp4` (plays the turn twice), `.gif`, `.png`. With no output files it writes `box.png` and `box.mp4` next to the box.json (`box.gif` when ffmpeg is missing).
 
 ## Writing the box
 

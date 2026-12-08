@@ -742,7 +742,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="Put an app in a 90s big box and spin it.")
     ap.add_argument("spec", help="box.json, or an App Store link or numeric app id")
     ap.add_argument("--dir", help="where to put the fetched app's files (default: ./box-<id>)")
-    ap.add_argument("out", nargs="*", help=".mp4 .gif .png, any mix")
+    ap.add_argument("out", nargs="*", help=".mp4 .gif .png, any mix (default: box.png and box.mp4 next to the box.json)")
     ap.add_argument("--flat", help="save the flat front cover here")
     ap.add_argument("--flat-back", help="save the flat back cover here")
     ap.add_argument("--theme", choices=list(BG), default="studio")
@@ -764,8 +764,16 @@ def main(argv=None):
         faces["front"].convert("RGB").save(a.flat); print("wrote", a.flat)
     if a.flat_back:
         faces["back"].convert("RGB").save(a.flat_back); print("wrote", a.flat_back)
+    outs = list(a.out)
+    if not outs and not (a.flat or a.flat_back):
+        # nothing asked for: give a still and a video next to the box.json
+        base = os.path.join(os.path.dirname(os.path.abspath(a.spec)), "box")
+        video = ".mp4" if shutil.which("ffmpeg") else ".gif"
+        if video == ".gif":
+            print("ffmpeg not found, making a GIF instead of an MP4")
+        outs = [base + ".png", base + video]
     loop = None
-    for out in a.out:
+    for out in outs:
         ext = os.path.splitext(out)[1].lower()
         if ext == ".png":
             render(faces, a.yaw, a.size, a.theme, ss=3).save(out)
