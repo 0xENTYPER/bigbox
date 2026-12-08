@@ -78,32 +78,43 @@ def lum(c):
 # --------------------------------------------------------------------------- palette
 
 def palette_from(icon):
-    """Primary, secondary and accent colours picked from the icon: the most vivid, far apart in hue."""
+    """Background, title and accent colours picked from the icon: the most vivid ones, far apart in hue."""
     small = icon.convert("RGBA").resize((64, 64), Image.BOX)
     arr = np.asarray(small)
     px = arr[arr[..., 3] > 200][:, :3]
+    fallback = [(255, 210, 70), (74, 125, 255), (255, 120, 190)]
     if len(px) == 0:
-        return [(90, 110, 230), (255, 120, 190), (255, 210, 70)]
-    q = Image.fromarray(px[None, :, :].astype(np.uint8), "RGB")
-    q = q.quantize(8, method=Image.Quantize.MEDIANCUT)
-    pal = q.getpalette()[:24]
-    counts = sorted(q.getcolors(), reverse=True)
+        return fallback
+    q = Image.fromarray(px[None, :, :].astype(np.uint8), "RGB").quantize(12, method=Image.Quantize.MEDIANCUT)
+    pal = q.getpalette()[:36]
     cands = []
-    for n, idx in counts:
+    for n, idx in q.getcolors():
         c = tuple(pal[idx * 3:idx * 3 + 3])
         h, s, v = colorsys.rgb_to_hsv(*(x / 255 for x in c))
-        cands.append((s * (0.4 + v) * (n ** 0.35), h, c))
+        if s < 0.35 or v < 0.35:                     # greys, near-blacks and washed-out tones make a dull box
+            continue
+        cands.append((s ** 1.5 * (0.5 + v) * (n / len(px)) ** 0.3, h, c))
     cands.sort(reverse=True)
-    primary = cands[0][2] if cands and cands[0][0] > 0.25 else (90, 110, 230)
-    h0 = colorsys.rgb_to_hsv(*(x / 255 for x in primary))[0]
-    others = [c for sc, h, c in cands[1:] if min(abs(h - h0), 1 - abs(h - h0)) > 0.12 and sc > 0.2]
 
-    def turn(c, dh):
+    def vivid(c, dh=0.0):
         h, s, v = colorsys.rgb_to_hsv(*(x / 255 for x in c))
-        return tuple(int(x * 255) for x in colorsys.hsv_to_rgb((h + dh) % 1, max(s, 0.6), max(v, 0.9)))
-    secondary = others[0] if others else turn(primary, 0.5)
-    accent = others[1] if len(others) > 1 else turn(primary, 0.14)
-    return [primary, secondary, accent]
+        return tuple(int(x * 255) for x in colorsys.hsv_to_rgb((h + dh) % 1, max(s, 0.62), max(v, 0.88)))
+
+    def far(h, picked):
+        return all(min(abs(h - colorsys.rgb_to_hsv(*(x / 255 for x in p))[0]), 1 - abs(h - colorsys.rgb_to_hsv(*(x / 255 for x in p))[0])) > 0.10 for p in picked)
+    if not cands:
+        return fallback
+    picked = [cands[0][2]]
+    for _, h, c in cands[1:]:
+        if far(h, picked):
+            picked.append(c)
+        if len(picked) == 3:
+            break
+    if len(picked) == 1:
+        return [vivid(picked[0], 0.5), picked[0], vivid(picked[0], 0.33)]
+    # the icon's main colour goes on the ribbon and lettering; the background takes the second one so the icon stands out
+    accent = vivid(picked[2]) if len(picked) > 2 else vivid(picked[1], 0.33)
+    return [vivid(picked[0]), picked[1], accent]
 
 
 # --------------------------------------------------------------------------- drawing helpers
@@ -628,7 +639,7 @@ def _sentence_cut(text, limit):
 
 def spec_from_app(r):
     """Turn one iTunes lookup result into a box spec. Only facts from the listing, nothing invented."""
-    full = (r.get("trackName") or "App").strip()
+    full = re.sub(r"[\u2122\u00ae\u00a9\u2120]", "", r.get("trackName") or "App").strip()   # no trademark signs in display type
     name, tagline = full, ""
     for sep in (" - ", " – ", " — ", ": ", " | "):
         if sep in full:

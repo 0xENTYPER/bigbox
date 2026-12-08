@@ -36,7 +36,11 @@ with tempfile.TemporaryDirectory() as tmp:
 
     # 2. colours come from the icon when no palette is given, and a given palette is used as is
     pal = b.palette_from(icon.convert("RGBA"))
-    assert any(abs(c[0] - 250) < 40 and abs(c[1] - 220) < 40 for c in pal) or any(abs(c[1] - 160) < 40 for c in pal)
+    import colorsys
+    assert all(colorsys.rgb_to_hsv(*(x / 255 for x in col))[1] > 0.3 for col in pal), "picked colours should be vivid"
+    dull = Image.new("RGBA", (64, 64), (150, 140, 110, 255))
+    ImageDraw.Draw(dull).rectangle([0, 0, 20, 20], fill=(30, 90, 230, 255))
+    assert b.palette_from(dull)[1][2] > 180, "a small vivid area should beat a large dull one for the background"
     assert b.build_faces({**minimal, "palette": ["#ff0000", "#00ff00", "#0000ff"]}, tmp)["palette"][0] == (255, 0, 0)
     grey = Image.new("RGBA", (64, 64), (128, 128, 128, 255))
     assert len(b.palette_from(grey)) == 3, "a colourless icon still needs a palette"
@@ -92,6 +96,8 @@ with tempfile.TemporaryDirectory() as tmp:
     assert sp["requirements"] == "iPhone with iOS 18.6 or later. 134 MB of free space." and sp["source"].endswith("/id1")
     assert b.spec_from_app({**listing, "languageCodesISO2A": list("ABCDEFG")})["sticker"] == "7\nLANGUAGES"
     assert b.spec_from_app({"trackName": "Solo"})["name"] == "Solo"
+    tm = b.spec_from_app({"trackName": "Plants\u2122: Again\u00ae"})
+    assert tm["name"] == "Plants" and tm["tagline"] == "Again", "trademark signs should not reach the cover"
     assert b._sized("https://x.test/a/320x480bb.jpg", "600x1300bb.jpg") == "https://x.test/a/600x1300bb.jpg"
     asked = []
 
