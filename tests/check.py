@@ -75,4 +75,38 @@ with tempfile.TemporaryDirectory() as tmp:
     g = Image.open(j("a.gif"))
     assert g.n_frames == 4 and g.info.get("loop") == 0
 
+
+    # 6. from an App Store link: parsing, spec building and fetching, all without the network
+    assert b.parse_app_ref("https://apps.apple.com/pl/app/some-app/id1234567890?l=pl") == ("1234567890", "pl")
+    assert b.parse_app_ref("1234567890") == ("1234567890", "us")
+    listing = {"trackName": "Mochi - Habit Tracker & Pet", "sellerName": "Some Dev", "trackContentRating": "4+", "minimumOsVersion": "18.6",
+               "formattedPrice": "Free", "price": 0.0, "fileSizeBytes": "134260736", "releaseDate": "2026-03-10T07:00:00Z",
+               "primaryGenreName": "Health & Fitness", "genres": ["Health & Fitness", "Lifestyle"], "languageCodesISO2A": ["EN"],
+               "artworkUrl512": "https://example.test/icon/512x512bb.jpg", "trackViewUrl": "https://apps.apple.com/us/app/mochi/id1?uo=4",
+               "screenshotUrls": ["https://example.test/a/320x480bb.jpg", "https://example.test/b/320x480bb.jpg"],
+               "description": "Build real habits. Raise a happy pet.\n\nYour pet eats, plays and levels up every time you finish a habit, so showing up feels like it matters.\n\n• Daily streaks\n• Home Screen widget\n- Dress your pet\nSubscribe today!"}
+    sp = b.spec_from_app(listing)
+    assert sp["name"] == "Mochi" and sp["tagline"] == "Habit Tracker & Pet" and sp["publisher"] == "Some Dev"
+    assert sp["sticker"] == "FREE\nDOWNLOAD" and sp["age"] == "4+" and sp["year"] == 2026
+    assert sp["features"][:3] == ["Daily streaks", "Home Screen widget", "Dress your pet"], sp["features"]
+    assert sp["requirements"] == "iPhone with iOS 18.6 or later. 134 MB of free space." and sp["source"].endswith("/id1")
+    assert b.spec_from_app({**listing, "languageCodesISO2A": list("ABCDEFG")})["sticker"] == "7\nLANGUAGES"
+    assert b.spec_from_app({"trackName": "Solo"})["name"] == "Solo"
+    assert b._sized("https://x.test/a/320x480bb.jpg", "600x1300bb.jpg") == "https://x.test/a/600x1300bb.jpg"
+    asked = []
+
+    def fake_get(url, timeout=30):
+        asked.append(url)
+        if "lookup" in url:
+            return json.dumps({"resultCount": 1, "results": [listing]}).encode()
+        buf = __import__("io").BytesIO()
+        (icon if "icon" in url else Image.new("RGB", (300, 650), (200, 220, 250))).save(buf, "PNG")
+        return buf.getvalue()
+    path = b.fetch_app("https://apps.apple.com/us/app/mochi/id6759009775", j("fetched"), get=fake_get)
+    got = json.load(open(path))
+    assert got["screenshots"] == ["shot1.png", "shot2.png"] and os.path.exists(j("fetched/icon.png"))
+    assert "id=6759009775" in asked[0] and "country=us" in asked[0] and any("1024x1024bb.png" in u for u in asked)
+    assert b.build_faces(got, j("fetched"))["front"].size == (b.FW, b.FH)
+    assert b.fetch_app.__defaults__[0] is b._get
+
 print("ok")

@@ -3,6 +3,9 @@
 
     bigbox.py box.json out.mp4 out.gif out.png      render the box described by box.json
     bigbox.py box.json --flat front.png              also save the flat cover art
+    bigbox.py https://apps.apple.com/us/app/name/id123456789 out.mp4
+                                                    fetch the icon, screenshots and text of an App Store
+                                                    app into a folder with a box.json, then render it
 
 box.json (only "name" and "icon" are required; paths are relative to the json):
     {"name": "POM", "tagline": "Habits with a fluffy friend", "publisher": "ENTYPER", "year": 2026,
@@ -17,13 +20,17 @@ from __future__ import annotations
 import argparse
 import colorsys
 import hashlib
+import io
 import json
 import math
 import os
 import random
+import re
 import shutil
 import subprocess
 import tempfile
+import urllib.parse
+import urllib.request
 
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFont
@@ -587,10 +594,137 @@ def save_mp4(frames, path, fps, loops=2):
         subprocess.run([ff, "-y", "-loglevel", "error", "-framerate", str(fps), "-i", os.path.join(tmp, "%05d.png"),
                         "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2", "-pix_fmt", "yuv420p", "-crf", "17", path], check=True)
 
+# --------------------------------------------------------------------------- from an App Store link
+
+LOOKUP = "https://itunes.apple.com/lookup"
+
+
+def parse_app_ref(ref):
+    """An App Store URL or a bare numeric id -> (id, country)."""
+    m = re.search(r"id(\d{5,})", ref) or re.fullmatch(r"(\d{5,})", ref.strip())
+    if not m:
+        raise SystemExit("that does not look like an App Store link: expected .../id123456789 or a numeric id")
+    c = re.search(r"apps\.apple\.com/([a-z]{2})/", ref)
+    return m.group(1), (c.group(1) if c else "us")
+
+
+def _sentence_cut(text, limit):
+    text = " ".join(text.split())
+    if len(text) <= limit:
+        return text
+    cut = text[:limit]
+    for mark in (". ", "! ", "? "):
+        i = cut.rfind(mark)
+        if i > limit * 0.4:
+            return cut[:i + 1]
+    return cut[:cut.rfind(" ")].rstrip(",;:") + "."
+
+
+def spec_from_app(r):
+    """Turn one iTunes lookup result into a box spec. Only facts from the listing, nothing invented."""
+    full = (r.get("trackName") or "App").strip()
+    name, tagline = full, ""
+    for sep in (" - ", " – ", " — ", ": ", " | "):
+        if sep in full:
+            name, tagline = (x.strip() for x in full.split(sep, 1))
+            break
+    desc = (r.get("description") or "").replace("\r", "")
+    paras = [x.strip() for x in desc.split("\n") if x.strip()]
+    if not tagline:
+        first = re.split(r"(?<=[.!?])\s", paras[0])[0] if paras else ""
+        tagline = first.rstrip(".!") if 0 < len(first) <= 44 else (r.get("primaryGenreName") or "")
+    feats = []
+    for ln in paras:
+        t = re.sub(r"^[^A-Za-z0-9]+", "", ln).strip()          # drop bullets, dashes, emoji
+        if 6 <= len(t) <= 38 and not t.endswith((".", ":", "!", "?")) and t.lower() != tagline.lower() and t not in feats:
+            feats.append(t)
+    if len(feats) < 3:
+        feats += [g for g in r.get("genres", []) if g not in feats]
+    langs = len(r.get("languageCodesISO2A") or [])
+    year = (r.get("releaseDate") or "")[:4]
+    if langs >= 5:
+        sticker = f"{langs}\nLANGUAGES"
+    elif r.get("price") in (0, 0.0, "0", "0.00") or str(r.get("formattedPrice", "")).lower() == "free":
+        sticker = "FREE\nDOWNLOAD"
+    else:
+        sticker = f"{year}\nRELEASE" if year else ""
+    body = [x for x in paras if len(x) > 60] or paras
+    req = "iPhone"
+    if r.get("minimumOsVersion"):
+        req += f" with iOS {r['minimumOsVersion']} or later"
+    try:
+        req += f". {max(1, round(int(r['fileSizeBytes']) / 1e6))} MB of free space."
+    except (KeyError, TypeError, ValueError):
+        req += "."
+    spec = {"name": name[:28], "tagline": tagline[:44], "publisher": (r.get("sellerName") or r.get("artistName") or "")[:26],
+            "icon": "icon.png", "blurb": _sentence_cut(body[0], 230) if body else "", "features": feats[:4], "requirements": req}
+    if year:
+        spec["year"] = int(year)
+    if sticker:
+        spec["sticker"] = sticker
+    if r.get("trackContentRating"):
+        spec["age"] = r["trackContentRating"]
+    if r.get("trackViewUrl"):
+        spec["source"] = r["trackViewUrl"].split("?")[0]
+    return spec
+
+
+def _get(url, timeout=30):
+    req = urllib.request.Request(url, headers={"User-Agent": "bigbox/1.0"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return resp.read()
+
+
+def _sized(url, size):
+    """App Store image URLs end in a size like /512x512bb.jpg: ask for the size we want instead."""
+    return re.sub(r"/\d+x\d+[a-z]*\.(jpg|jpeg|png|webp)$", f"/{size}", url)
+
+
+def fetch_app(ref, out_dir, get=_get):
+    """Download an app's public listing (icon, up to three screenshots, text) and write out_dir/box.json."""
+    app_id, country = parse_app_ref(ref)
+    try:
+        data = json.loads(get(f"{LOOKUP}?{urllib.parse.urlencode({'id': app_id, 'country': country})}"))
+    except OSError as err:
+        raise SystemExit(f"could not reach the App Store ({err}). Check the connection, or write box.json by hand.")
+    if not data.get("results"):
+        raise SystemExit(f"the App Store has no app with id {app_id} in the '{country}' store")
+    r = data["results"][0]
+    os.makedirs(out_dir, exist_ok=True)
+
+    def grab(url, big, name):
+        for u in (_sized(url, big), url):
+            try:
+                im = Image.open(io.BytesIO(get(u)))
+                im.convert("RGBA").save(os.path.join(out_dir, name))
+                return True
+            except Exception:
+                continue
+        return False
+    art = r.get("artworkUrl512") or r.get("artworkUrl100")
+    if not art or not grab(art, "1024x1024bb.png", "icon.png"):
+        raise SystemExit("could not download the app icon")
+    spec = spec_from_app(r)
+    shots = []
+    for i, u in enumerate((r.get("screenshotUrls") or r.get("ipadScreenshotUrls") or [])[:3]):
+        if grab(u, "600x1300bb.jpg", f"shot{i + 1}.png"):
+            shots.append(f"shot{i + 1}.png")
+    if shots:
+        spec["screenshots"] = shots
+    path = os.path.join(out_dir, "box.json")
+    with open(path, "w") as f:
+        json.dump(spec, f, indent=2, ensure_ascii=False)
+    return path
+
+
+def slug(text):
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-") or "app"
+
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Put an app in a 90s big box and spin it.")
-    ap.add_argument("spec", help="box.json")
+    ap.add_argument("spec", help="box.json, or an App Store link or numeric app id")
+    ap.add_argument("--dir", help="where to put the fetched app's files (default: ./box-<id>)")
     ap.add_argument("out", nargs="*", help=".mp4 .gif .png, any mix")
     ap.add_argument("--flat", help="save the flat front cover here")
     ap.add_argument("--flat-back", help="save the flat back cover here")
@@ -600,6 +734,12 @@ def main(argv=None):
     ap.add_argument("--fps", type=int, default=24)
     ap.add_argument("--yaw", type=float, default=-28.0, help="angle of the still, and where the loop starts")
     a = ap.parse_args(argv)
+    if not os.path.exists(a.spec) and (a.spec.startswith("http") or re.fullmatch(r"(id)?\d{5,}", a.spec.strip())):
+        out_dir = a.dir or f"box-{parse_app_ref(a.spec)[0]}"
+        a.spec = fetch_app(a.spec, out_dir)
+        print("fetched the listing into", out_dir, "- edit", a.spec, "to change the copy")
+    if not os.path.exists(a.spec):
+        raise SystemExit(f"no such file: {a.spec}. Pass a box.json or an App Store link.")
     with open(a.spec) as f:
         spec = json.load(f)
     faces = build_faces(spec, os.path.dirname(os.path.abspath(a.spec)))

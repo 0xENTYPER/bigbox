@@ -11,7 +11,7 @@ One script, `scripts/bigbox.py` (Python 3, Pillow, NumPy; ffmpeg only for MP4). 
 
 ## Workflow
 
-1. **Collect what exists.** The app icon (required). If there are screenshots, a wordmark logo, a tagline, a feature list, take them from the project: an Xcode asset catalog, fastlane metadata, the README, the store listing.
+1. **Collect what exists.** If the user gave an App Store link, use "From an App Store link" below. Otherwise find the app icon (required). If there are screenshots, a wordmark logo, a tagline, a feature list, take them from the project: an Xcode asset catalog, fastlane metadata, the README, the store listing.
 2. **Write `box.json`** next to the images (see "The spec"). Use the real facts of the app. Do not invent reviews, ratings, awards or numbers.
 3. **Render a still first** and look at it:
    ```bash
@@ -21,6 +21,29 @@ One script, `scripts/bigbox.py` (Python 3, Pillow, NumPy; ffmpeg only for MP4). 
    ```bash
    python3 scripts/bigbox.py box.json box.mp4 box.gif
    ```
+
+## From an App Store link
+
+When the app is already on the App Store and its files are not at hand, pass the link instead of a `box.json`:
+
+```bash
+python3 scripts/bigbox.py https://apps.apple.com/us/app/name/id123456789 box.png --dir mybox
+```
+
+This downloads the public listing (icon, up to three screenshots, name, description, age rating, minimum iOS, size, languages) into `mybox/`, writes `mybox/box.json` from it, and renders. A bare numeric id works too. The country in the link picks the store.
+
+The generated copy is a first draft cut from the listing. Always open `mybox/box.json`, read it against the still, and fix it: shorten the name, write a real tagline, pick better features. Then render again from the JSON:
+
+```bash
+python3 scripts/bigbox.py mybox/box.json box.mp4
+```
+
+What the draft does and does not do:
+
+- The sticker is the language count when there are five or more, otherwise `FREE DOWNLOAD` for a free app, otherwise the release year. It never uses ratings or review counts.
+- Features come from short bullet lines in the description. If there are none, it falls back to the store categories: replace those.
+- It needs network access. If the fetch fails, write `box.json` by hand.
+- Boxing someone else's app uses their icon and screenshots. That is fine for a joke post; say whose app it is, and do not present the box as official or as a product.
 
 ## The spec
 

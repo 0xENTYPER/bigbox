@@ -25,10 +25,21 @@ Needs Python 3 with Pillow and NumPy. ffmpeg only if you want MP4. Fonts are bun
 Open your app's project and ask your agent:
 
 - "Put my app in a big box."
+- "Make a big box for this app: https://apps.apple.com/..."
 - "Make 90s box art for this app and give me a video for the launch post."
 - "Make a boxed edition of this side project, back cover included."
 
 The agent finds the icon, screenshots and feature list in your project, writes the box copy from the real facts, and renders it.
+
+## Or just paste a link
+
+```bash
+python3 skills/bigbox/scripts/bigbox.py https://apps.apple.com/us/app/name/id123456789 box.mp4
+```
+
+It pulls the icon, screenshots and listing text from the App Store, drafts the box copy from them, and renders. Edit the generated `box.json` to fix the copy, then render again.
+
+Boxing an app that is not yours uses its icon and screenshots, which belong to its developer. Keep it to jokes and fan posts, say whose app it is, and do not pass the box off as official.
 
 ## What you get
 
