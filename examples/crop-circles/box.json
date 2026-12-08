@@ -1,0 +1,12 @@
+{
+  "name": "Crop Circles",
+  "tagline": "A wheat field and a saucer",
+  "publisher": "ENTYPER",
+  "year": 2026,
+  "icon": "icon.png",
+  "sticker": "210,000\nSTALKS",
+  "blurb": "Drag across the field and the saucer lays the wheat flat. Leave it alone and it draws formations by itself. A small browser toy with no goal at all.",
+  "features": ["Real 3D in the browser", "Draws on its own", "Wheat grows back"],
+  "screenshots": ["shot1.png", "shot2.png", "shot3.png"],
+  "requirements": "A browser with WebGL 2. A few minutes you did not plan to lose."
+}

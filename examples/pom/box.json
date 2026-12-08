@@ -1,0 +1,15 @@
+{
+  "name": "POM",
+  "tagline": "Habits with a fluffy friend",
+  "publisher": "ENTYPER",
+  "year": 2026,
+  "icon": "icon.png",
+  "logo": "logo.png",
+  "sticker": "18\nLANGUAGES",
+  "age": "4+",
+  "blurb": "Raise Pom by showing up every day. Every habit you check off earns coins for skins, hats and a cozy room. Miss a day and your fluffy friend will notice.",
+  "features": ["Home Screen widget", "Streaks and reminders", "Steps from Apple Health", "iCloud sync, no account needed"],
+  "screenshots": ["shot1.png", "shot2.png", "shot3.png"],
+  "requirements": "iPhone with iOS 17 or later. A habit you keep putting off.",
+  "palette": ["#ffd23f", "#4a7dff", "#ff78c4"]
+}
