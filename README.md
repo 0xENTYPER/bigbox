@@ -20,6 +20,11 @@ Or copy `skills/bigbox` into your agent's skills folder (`~/.claude/skills/` for
 
 Needs Python 3 with Pillow and NumPy. ffmpeg only if you want MP4. Fonts are bundled. No 3D engine, no image generator, no API key.
 
+```bash
+python3 -m venv .venv && source .venv/bin/activate   # optional, keeps it out of your system Python
+python3 -m pip install pillow numpy
+```
+
 ## Use
 
 Open your app's project and ask your agent:

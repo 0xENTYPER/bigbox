@@ -9,6 +9,8 @@ Give it an icon and a name. Get a boxed edition: designed cover, back of the box
 
 One script, `scripts/bigbox.py` (Python 3, Pillow, NumPy; ffmpeg only for MP4). Fonts are bundled in `fonts/`. No 3D engine, no image generator, no API key.
 
+If Pillow or NumPy is missing, install with `python3 -m pip install pillow numpy` (not bare `pip`, which many Macs do not have). If pip reports an externally managed environment, create a virtual environment first: `python3 -m venv .venv && source .venv/bin/activate`.
+
 ## Workflow
 
 1. **Collect what exists.** If the user gave an App Store link, use "From an App Store link" below. Otherwise find the app icon (required). If there are screenshots, a wordmark logo, a tagline, a feature list, take them from the project: an Xcode asset catalog, fastlane metadata, the README, the store listing.

@@ -32,8 +32,14 @@ import tempfile
 import urllib.parse
 import urllib.request
 
-import numpy as np
-from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFont
+try:
+    import numpy as np
+    from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFont
+except ModuleNotFoundError as err:
+    raise SystemExit(f"bigbox needs Pillow and NumPy ({err.name} is missing). Install them with:\n"
+                     "    python3 -m pip install pillow numpy\n"
+                     "If pip refuses (externally managed environment), use a virtual environment first:\n"
+                     "    python3 -m venv .venv && source .venv/bin/activate")
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FONTS = os.path.join(HERE, "..", "fonts")
